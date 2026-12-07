@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Univmaya - Portal Absensi Realtime Perkuliahan</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        binus: {
+                            blue: '#0072BC',
+                            darkblue: '#00548B',
+                            lightblue: '#00A4E4',
+                            orange: '#F26522',
+                            lightbg: '#F4F7FA',
+                            cardbg: '#FFFFFF'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #F4F7FA; }
+        .bg-binus-gradient { background: linear-gradient(135deg, #00548B 0%, #0072BC 60%, #00A4E4 100%); }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="text-slate-700 min-h-screen flex flex-col justify-between">
+
+    <!-- APP CONTAINER -->
+    <div id="app" class="flex-grow flex flex-col">
+
+        <!-- HEADER / NAVIGATION (Hidden when logged out) -->
+        <header id="main-header" class="bg-binus-gradient text-white shadow-md sticky top-0 z-40 hidden">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-16">
+                    <!-- Brand Logo -->
+                    <div class="flex items-center space-x-3 cursor-pointer" onclick="renderCurrentView()">
+                        <div class="bg-white p-2 rounded-lg text-binus-blue font-black text-xl shadow">
+                            UM
+                        </div>
+                        <div>
+                            <span class="font-bold text-xl tracking-wider uppercase block leading-none">UNIVMAYA</span>
+                            <span class="text-xs text-blue-200 font-light">Academic Attendance Portal</span>
+                        </div>
+                    </div>
+
+                    <!-- Day Simulator Widget & User Profile -->
+                    <div class="flex items-center space-x-4">
+                        <!-- Day/Date & Time Simulator -->
+                        <div class="bg-white/10 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/20 flex items-center space-x-2 text-xs sm:text-sm">
+                            <i class="fa-regular fa-calendar-check text-binus-lightblue"></i>
+                            <span class="text-blue-100 hidden sm:inline">Hari & Jam:</span>
+                            <select id="sim-day-select" onchange="changeSimulatedDay(this.value)" class="bg-binus-darkblue text-white rounded px-2 py-0.5 text-xs font-semibold focus:outline-none border border-blue-400 cursor-pointer">
+                                <option value="Senin">Senin</option>
+                                <option value="Selasa">Selasa</option>
+                                <option value="Rabu">Rabu</option>
+                                <option value="Kamis">Kamis</option>
+                                <option value="Jumat" selected>Jumat</option>
+                                <option value="Sabtu">Sabtu</option>
+                                <option value="Minggu">Minggu</option>
+                            </select>
+                            <input type="time" id="sim-time-input" value="08:05" onchange="changeSimulatedTime(this.value)" class="bg-binus-darkblue text-white rounded px-1.5 py-0.5 text-xs font-semibold focus:outline-none border border-blue-400 cursor-pointer" title="Simulasi Jam Sekarang (Window: -15m s/d +30m jam mulai)">
+                        </div>
+
+                        <!-- User Info -->
+                        <div class="flex items-center space-x-3 border-l border-white/20 pl-4">
+                            <div class="text-right hidden sm:block">
+                                <div id="user-display-name" class="font-semibold text-sm leading-tight">User Name</div>
+                                <div id="user-display-role" class="text-xs text-blue-200 capitalize">Role</div>
+                            </div>
+                            <button onclick="logout()" title="Logout" class="bg-red-500 hover:bg-red-600 text-white p-2 rounded-lg transition duration-200 shadow">
+                                <i class="fa-solid fa-right-from-bracket"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+
+            <!-- NOTIFICATION / TOAST ALERT -->
+            <div id="toast-container" class="fixed top-20 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+            <!-- LOGIN SCREEN -->
+            <div id="view-login" class="min-h-[80vh] flex items-center justify-center py-10">
+                <div class="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden border border-slate-100">
+                    <div class="bg-binus-gradient p-8 text-white text-center relative overflow-hidden">
+                        <div class="absolute -right-6 -bottom-6 w-32 h-32 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+                        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white text-binus-blue font-black text-3xl shadow-lg mb-3">
+                            UM
+                        </div>
+                        <h2 class="text-2xl font-bold">Selamat Datang di Univmaya</h2>
+                        <p class="text-blue-100 text-sm mt-1">Portal Presensi Perkuliahan Realtime</p>
+                    </div>
+
+                    <div class="p-6 sm:p-8">
+                        <!-- Role Selector Tabs -->
+                        <div class="flex rounded-xl bg-slate-100 p-1 mb-6">
+                            <button id="btn-tab-mahasiswa" onclick="switchLoginTab('mahasiswa')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition duration-200 bg-white text-binus-blue shadow">
+                                <i class="fa-solid fa-user-graduate mr-2"></i>Mahasiswa
+                            </button>
+                            <button id="btn-tab-dosen" onclick="switchLoginTab('dosen')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition duration-200 text-slate-500 hover:text-slate-800">
+                                <i class="fa-solid fa-chalkboard-user mr-2"></i>Dosen
+                            </button>
+                        </div>
+
+                        <!-- Login Form -->
+                        <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+                            <div>
+                                <label id="lbl-username" class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama / Username</label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                        <i class="fa-solid fa-user"></i>
+                                    </span>
+                                    <input type="text" id="input-username" required placeholder="Masukkan Nama (contoh: Max / Uzma)" class="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:border-binus-blue focus:ring-1 focus:ring-binus-blue text-sm transition">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label id="lbl-password" class="block text-xs font-bold text-slate-600 uppercase mb-1">NIM (Password)</label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                        <i class="fa-solid fa-key"></i>
+                                    </span>
+                                    <input type="password" id="input-password" required placeholder="Masukkan NIM (contoh: 2604832052)" class="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:border-binus-blue focus:ring-1 focus:ring-binus-blue text-sm transition">
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full bg-binus-blue hover:bg-binus-darkblue text-white font-semibold py-3 rounded-lg transition duration-200 shadow-md flex items-center justify-center space-x-2">
+                                <span>Masuk Ke Portal</span>
+                                <i class="fa-solid fa-arrow-right text-xs"></i>
+                            </button>
+                        </form>
+
+                        <!-- Demo Login Shortcuts -->
+                        <div class="mt-6 pt-6 border-t border-slate-100">
+                            <p class="text-xs text-slate-400 font-medium mb-3 text-center uppercase tracking-wider">Demografi Database Test Account (Pilih Akun)</p>
+                            <div class="grid grid-cols-2 gap-2 text-xs">
+                                <button type="button" onclick="quickLogin('mahasiswa', 'Sikndr', '2604263032')" class="p-2 bg-blue-50 hover:bg-blue-100 text-binus-blue rounded-lg border border-blue-200 text-left transition">
+                                    <span class="font-bold block">Mhs: Sikndr</span>
+                                    <span class="text-[10px] opacity-75">NIM: 2604263032</span>
+                                </button>
+                                <button type="button" onclick="quickLogin('mahasiswa', 'King', '2602325772')" class="p-2 bg-blue-50 hover:bg-blue-100 text-binus-blue rounded-lg border border-blue-200 text-left transition">
+                                    <span class="font-bold block">Mhs: King</span>
+                                    <span class="text-[10px] opacity-75">NIM: 2602325772</span>
+                                </button>
+                                <button type="button" onclick="quickLogin('mahasiswa', 'Paul', '2603900581')" class="p-2 bg-blue-50 hover:bg-blue-100 text-binus-blue rounded-lg border border-blue-200 text-left transition">
+                                    <span class="font-bold block">Mhs: Paul</span>
+                                    <span class="text-[10px] opacity-75">NIM: 2603900581</span>
+                                </button>
+                                <button type="button" onclick="quickLogin('mahasiswa', 'Cena', '2602207175')" class="p-2 bg-blue-50 hover:bg-blue-100 text-binus-blue rounded-lg border border-blue-200 text-left transition">
+                                    <span class="font-bold block">Mhs: Cena</span>
+                                    <span class="text-[10px] opacity-75">NIM: 2602207175</span>
+                                </button>
+                                <button type="button" onclick="quickLogin('dosen', 'Jacob', 'D001')" class="p-2 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg border border-amber-200 text-left transition">
+                                    <span class="font-bold block">Dosen: Jacob</span>
+                                    <span class="text-[10px] opacity-75">Kode: D001 (AI)</span>
+                                </button>
+                                <button type="button" onclick="quickLogin('dosen', 'Layla', 'D002')" class="p-2 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg border border-amber-200 text-left transition">
+                                    <span class="font-bold block">Dosen: Layla</span>
+                                    <span class="text-[10px] opacity-75">Kode: D002 (ML)</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MAHASISWA DASHBOARD -->
+            <div id="view-mahasiswa" class="space-y-6 hidden">
+                <!-- Welcome Banner -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                    <div class="flex items-center space-x-4">
+                        <div class="w-14 h-14 rounded-full bg-binus-blue/10 text-binus-blue flex items-center justify-center font-bold text-xl border-2 border-binus-blue/20">
+                            <i class="fa-solid fa-user-graduate"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-2xl font-bold text-slate-800" id="mhs-welcome-name">Selamat Datang, Mahasiswa</h1>
+                            <p class="text-sm text-slate-500">NIM: <span id="mhs-welcome-nim" class="font-semibold text-slate-700"></span> | Prodi: <span id="mhs-welcome-prodi" class="font-semibold text-slate-700"></span></p>
+                        </div>
+                    </div>
+                    <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-center space-x-3 text-xs text-binus-blue">
+                        <i class="fa-solid fa-circle-info text-lg"></i>
+                        <div>
+                            <p class="font-bold">Ketentuan Absensi & Exam Eligibility:</p>
+                            <p>Absensi dibuka pada hari perkuliahan (-15 mnt s/d +30 mnt jam mulai). Maksimal status <b>Alpa (A) 2 kali</b> untuk dapat mengikuti Ujian Akhir.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabs Section -->
+                <div class="flex border-b border-slate-200 space-x-4 overflow-x-auto">
+                    <button id="tab-mhs-jadwal" onclick="switchMhsTab('jadwal')" class="pb-3 text-sm font-bold border-b-2 border-binus-blue text-binus-blue flex items-center space-x-2 whitespace-nowrap">
+                        <i class="fa-solid fa-calendar-days"></i><span>Jadwal & Absensi Saya</span>
+                    </button>
+                    <button id="tab-mhs-rekap" onclick="switchMhsTab('rekap')" class="pb-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2 whitespace-nowrap">
+                        <i class="fa-solid fa-chart-pie"></i><span>Rekap Kehadiran & Status Ujian</span>
+                    </button>
+                    <button id="tab-mhs-krs" onclick="switchMhsTab('krs')" class="pb-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2 whitespace-nowrap">
+                        <i class="fa-solid fa-plus-circle"></i><span>Ambil Mata Kuliah Lain (KRS)</span>
+                    </button>
+                </div>
+
+                <!-- SUB-TAB 1: JADWAL MATKUL MAHASISWA -->
+                <div id="subview-mhs-jadwal" class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-lg font-bold text-slate-800">Daftar Jadwal Kuliah</h2>
+                        <span class="text-xs bg-slate-200 text-slate-700 px-3 py-1 rounded-full font-medium">
+                            Status Hari Ini: <b id="mhs-current-day-label" class="text-binus-blue">Jumat</b>
+                        </span>
+                    </div>
+
+                    <div id="mhs-jadwal-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Dynamic Course Cards -->
+                    </div>
+                </div>
+
+                <!-- SUB-TAB 2: REKAP PRESENSI & ELIGIBILITY -->
+                <div id="subview-mhs-rekap" class="space-y-6 hidden">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                        <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+                            <div>
+                                <h2 class="text-lg font-bold text-slate-800">Rekap Kehadiran & Eligibility Ujian Akhir</h2>
+                                <p class="text-xs text-slate-500">Rekapitulasi gabungan seluruh sesi pertemuan per mata kuliah</p>
+                            </div>
+                            <span class="text-xs text-slate-500">Maksimal Alpa: 2 Pertemuan</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm text-slate-600">
+                                <thead class="bg-slate-50 text-slate-700 font-semibold uppercase text-xs">
+                                    <tr>
+                                        <th class="p-4">Kode MK</th>
+                                        <th class="p-4">Mata Kuliah</th>
+                                        <th class="p-4">Dosen</th>
+                                        <th class="p-4 text-center">Jadwal Sesi</th>
+                                        <th class="p-4 text-center">Hadir (P)</th>
+                                        <th class="p-4 text-center">Absen (A)</th>
+                                        <th class="p-4 text-center">Persentase Kehadiran</th>
+                                        <th class="p-4 text-center">Status Ujian Akhir</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="mhs-rekap-tbody" class="divide-y divide-slate-100">
+                                    <!-- Dynamic Rekap Row -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB-TAB 3: TAMBAH MATKUL LAIN (KRS) -->
+                <div id="subview-mhs-krs" class="space-y-4 hidden">
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <h2 class="text-lg font-bold text-slate-800 mb-1">Katalog Mata Kuliah Tersedia</h2>
+                        <p class="text-sm text-slate-500 mb-6">Pilih dan daftarkan mata kuliah lain yang belum diambil dalam KRS Anda (sistem otomatis mengecek bentrok jadwal).</p>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="mhs-krs-container">
+                            <!-- Dynamic Available Courses -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DOSEN DASHBOARD -->
+            <div id="view-dosen" class="space-y-6 hidden">
+                <!-- Welcome Banner -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                    <div class="flex items-center space-x-4">
+                        <div class="w-14 h-14 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold text-xl border-2 border-amber-500/20">
+                            <i class="fa-solid fa-chalkboard-user"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-2xl font-bold text-slate-800" id="dsn-welcome-name">Selamat Datang, Dosen</h1>
+                            <p class="text-sm text-slate-500">Kode Dosen: <span id="dsn-welcome-kode" class="font-semibold text-slate-700"></span></p>
+                        </div>
+                    </div>
+                    <button onclick="openModalTambahMatkul()" class="bg-binus-blue hover:bg-binus-darkblue text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-md transition flex items-center space-x-2">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Tambah Mata Kuliah Baru</span>
+                    </button>
+                </div>
+
+                <!-- Main Dosen Content -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 space-y-6">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">Rekap Kehadiran Pengajaran Mata Kuliah</h2>
+                            <p class="text-xs text-slate-500">Daftar kelas yang Anda ampu dan statistik kehadiran mahasiswa</p>
+                        </div>
+                    </div>
+
+                    <div id="dosen-kelas-list" class="space-y-6">
+                        <!-- Dynamic Course Cards for Lecturer -->
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- FOOTER -->
+        <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 mt-auto">
+            <p>&copy; 2026 Univmaya Portal Absensi Realtime. Synchronized with MySQL Engine Database.</p>
+        </footer>
+    </div>
+
+    <!-- MODAL TAMBAH MATKUL DOSEN -->
+    <div id="modal-tambah-matkul" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden border border-slate-100">
+            <div class="bg-binus-gradient p-5 text-white flex items-center justify-between">
+                <h3 class="font-bold text-lg flex items-center space-x-2">
+                    <i class="fa-solid fa-book-bookmark"></i>
+                    <span>Tambah Mata Kuliah & Jadwal Baru</span>
+                </h3>
+                <button onclick="closeModalTambahMatkul()" class="text-white/80 hover:text-white text-xl">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <form id="form-tambah-matkul" onsubmit="handleTambahMatkul(event)" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Kode MK (IFxxx)</label>
+                        <input type="text" id="add-kode-mk" required placeholder="Contoh: IF230" pattern="^IF[0-9]{3}$" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-binus-blue focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Mata Kuliah</label>
+                        <input type="text" id="add-nama-mk" required placeholder="Contoh: Pemrograman Web" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-binus-blue focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">SKS</label>
+                        <input type="number" id="add-sks" min="1" max="6" required value="3" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-binus-blue focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Hari</label>
+                        <select id="add-hari" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-binus-blue focus:outline-none">
+                            <option value="Senin">Senin</option>
+                            <option value="Selasa">Selasa</option>
+                            <option value="Rabu">Rabu</option>
+                            <option value="Kamis">Kamis</option>
+                            <option value="Jumat">Jumat</option>
+                            <option value="Sabtu">Sabtu</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Jam Perkuliahan</label>
+                        <input type="text" id="add-jam" required placeholder="08.00–10.30" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-binus-blue focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-100 pt-4">
+                    <h4 class="text-xs font-bold text-binus-blue uppercase mb-3">Informasi Ruangan</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Kode Ruang</label>
+                            <input type="text" id="add-kode-ruang" required placeholder="B403 / LAB03" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-binus-blue focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Jenis Ruang</label>
+                            <input type="text" id="add-jenis-ruang" required placeholder="Ruang Teori / Lab" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-binus-blue focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Gedung</label>
+                            <input type="text" id="add-gedung" required placeholder="Gedung B / Gedung A" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-binus-blue focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-4 flex items-center justify-end space-x-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModalTambahMatkul()" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50">Batal</button>
+                    <button type="submit" class="px-5 py-2 rounded-lg bg-binus-blue hover:bg-binus-darkblue text-white text-sm font-semibold shadow">Simpan Ke Database</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC WITH DYNAMIC IN-MEMORY DATABASE FROM SQL -->
+    <script>
+        /* ==========================================================================
+           0. UTILITY / TOAST NOTIFICATION SYSTEM
+           ========================================================================== */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            
+            let bgClasses = 'bg-slate-800 text-white';
+            let iconClass = 'fa-solid fa-circle-info text-blue-400';
+
+            if (type === 'success') {
+                bgClasses = 'bg-emerald-600 text-white';
+                iconClass = 'fa-solid fa-circle-check text-white';
+            } else if (type === 'error') {
+                bgClasses = 'bg-red-600 text-white';
+                iconClass = 'fa-solid fa-triangle-exclamation text-white';
+            } else if (type === 'info') {
+                bgClasses = 'bg-binus-blue text-white';
+                iconClass = 'fa-solid fa-circle-info text-white';
+            }
+
+            toast.className = `${bgClasses} px-4 py-3 rounded-xl shadow-lg font-medium text-xs sm:text-sm flex items-center space-x-3 pointer-events-auto transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `
+                <i class="${iconClass} text-base"></i>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 3000);
+        }
+
+        /* ==========================================================================
+           1. DATABASE SEED DATA (FULL DATASET MATCHING PDF & SQL DUMP EXACTLY)
+           ========================================================================== */
+        const initialDb = {
+            tbl_prodi: [
+                { kode_prodi: 'PR01', nama_prodi: 'Teknik Komputer', fakultas: 'Fakultas Teknik' },
+                { kode_prodi: 'PR02', nama_prodi: 'Teknik Informatika', fakultas: 'Fakultas Ilmu Komputer' },
+                { kode_prodi: 'PR03', nama_prodi: 'Sistem Informasi', fakultas: 'Fakultas Ilmu Komputer' },
+                { kode_prodi: 'PR04', nama_prodi: 'Data Science', fakultas: 'Fakultas Ilmu Komputer' },
+                { kode_prodi: 'PR05', nama_prodi: 'Statistika', fakultas: 'Fakultas MIPA' }
+            ],
+            tbl_dosen: [
+                { kode_dosen: 'D001', nama_dosen: 'Jacob' },
+                { kode_dosen: 'D002', nama_dosen: 'Layla' },
+                { kode_dosen: 'D003', nama_dosen: 'Shen' },
+                { kode_dosen: 'D004', nama_dosen: 'Siti' },
+                { kode_dosen: 'D005', nama_dosen: 'Yoga' }
+            ],
+            tbl_mata_kuliah: [
+                { kode_mk: 'IF201', nama_mk: 'Struktur Data', sks: 3 },
+                { kode_mk: 'IF210', nama_mk: 'Basis Data', sks: 4 },
+                { kode_mk: 'IF220', nama_mk: 'Jaringan Komputer', sks: 2 },
+                { kode_mk: 'IF301', nama_mk: 'Artificial Intelligence', sks: 3 },
+                { kode_mk: 'IF302', nama_mk: 'Machine Learning', sks: 3 }
+            ],
+            tbl_ruang: [
+                { kode_ruang: 'B401', jenis_ruang: 'Ruang Teori', gedung: 'Gedung B' },
+                { kode_ruang: 'B402', jenis_ruang: 'Ruang Teori', gedung: 'Gedung B' },
+                { kode_ruang: 'C305', jenis_ruang: 'Ruang Teori', gedung: 'Gedung C' },
+                { kode_ruang: 'LAB01', jenis_ruang: 'Lab Komputer', gedung: 'Gedung A' },
+                { kode_ruang: 'LAB02', jenis_ruang: 'Lab Komputer', gedung: 'Gedung A' }
+            ],
+            tbl_jadwal: [
+                { kode_jadwal: 'JAD01', kode_mk: 'IF301', kode_dosen: 'D001', kode_ruang: 'B401', hari: 'Jumat', jam: '08.00–09.40' },
+                { kode_jadwal: 'JAD02', kode_mk: 'IF301', kode_dosen: 'D001', kode_ruang: 'B401', hari: 'Sabtu', jam: '08.00–09.40' },
+                { kode_jadwal: 'JAD03', kode_mk: 'IF302', kode_dosen: 'D002', kode_ruang: 'B402', hari: 'Senin', jam: '10.00–12.30' },
+                { kode_jadwal: 'JAD04', kode_mk: 'IF201', kode_dosen: 'D003', kode_ruang: 'LAB01', hari: 'Selasa', jam: '13.00–15.30' },
+                { kode_jadwal: 'JAD05', kode_mk: 'IF210', kode_dosen: 'D004', kode_ruang: 'LAB02', hari: 'Rabu', jam: '08.00–10.30' },
+                { kode_jadwal: 'JAD06', kode_mk: 'IF220', kode_dosen: 'D005', kode_ruang: 'C305', hari: 'Kamis', jam: '10.00–11.40' }
+            ],
+            tbl_mahasiswa: [
+                { nim: '2601182627', nama_mahasiswa: 'Uzma', kode_prodi: 'PR02' },
+                { nim: '2601301629', nama_mahasiswa: 'Alia', kode_prodi: 'PR02' },
+                { nim: '2601407419', nama_mahasiswa: 'Sam', kode_prodi: 'PR02' },
+                { nim: '2601543143', nama_mahasiswa: 'Mia', kode_prodi: 'PR02' },
+                { nim: '2601662275', nama_mahasiswa: 'Bhadar', kode_prodi: 'PR02' },
+                { nim: '2601705397', nama_mahasiswa: 'Misbal', kode_prodi: 'PR02' },
+                { nim: '2601733052', nama_mahasiswa: 'Done', kode_prodi: 'PR02' },
+                { nim: '2601748564', nama_mahasiswa: 'Syed', kode_prodi: 'PR02' },
+                { nim: '2601946335', nama_mahasiswa: 'Areda', kode_prodi: 'PR02' },
+                { nim: '2602197251', nama_mahasiswa: 'Mehmhd', kode_prodi: 'PR03' },
+                { nim: '2602207175', nama_mahasiswa: 'Cena', kode_prodi: 'PR03' },
+                { nim: '2602325772', nama_mahasiswa: 'King', kode_prodi: 'PR03' },
+                { nim: '2602452944', nama_mahasiswa: 'Romn', kode_prodi: 'PR03' },
+                { nim: '2602456778', nama_mahasiswa: 'Zee', kode_prodi: 'PR03' },
+                { nim: '2602476417', nama_mahasiswa: 'Ali', kode_prodi: 'PR03' },
+                { nim: '2602865179', nama_mahasiswa: 'Hamid', kode_prodi: 'PR03' },
+                { nim: '2603230889', nama_mahasiswa: 'Xder', kode_prodi: 'PR04' },
+                { nim: '2603391369', nama_mahasiswa: 'Xhan', kode_prodi: 'PR04' },
+                { nim: '2603496922', nama_mahasiswa: 'Alia', kode_prodi: 'PR04' },
+                { nim: '2603498382', nama_mahasiswa: 'Fatih', kode_prodi: 'PR04' },
+                { nim: '2603581741', nama_mahasiswa: 'Mustafa', kode_prodi: 'PR04' },
+                { nim: '2603900581', nama_mahasiswa: 'Paul', kode_prodi: 'PR04' },
+                { nim: '2604201414', nama_mahasiswa: 'Aman', kode_prodi: 'PR01' },
+                { nim: '2604263032', nama_mahasiswa: 'Sikndr', kode_prodi: 'PR01' },
+                { nim: '2604377370', nama_mahasiswa: 'Shahmer', kode_prodi: 'PR01' },
+                { nim: '2604460663', nama_mahasiswa: 'Khan', kode_prodi: 'PR01' },
+                { nim: '2604479201', nama_mahasiswa: 'Aniza', kode_prodi: 'PR01' },
+                { nim: '2604832052', nama_mahasiswa: 'Max', kode_prodi: 'PR01' },
+                { nim: '2605145561', nama_mahasiswa: 'Faroqi', kode_prodi: 'PR05' },
+                { nim: '2605678856', nama_mahasiswa: 'Mustfier', kode_prodi: 'PR05' },
+                { nim: '2605759176', nama_mahasiswa: 'Josh', kode_prodi: 'PR05' },
+                { nim: '2605969693', nama_mahasiswa: 'Jsh', kode_prodi: 'PR05' },
+                { nim: '2605988662', nama_mahasiswa: 'Musf', kode_prodi: 'PR05' }
+            ],
+            tbl_presensi: [
+                { kode_presensi: 'PRES001', kode_jadwal: 'JAD01', nim: '2604832052', tanggal: '09-Jan', status_kehadiran: 'P' },
+                { kode_presensi: 'PRES002', kode_jadwal: 'JAD01', nim: '2604832052', tanggal: '10-Jan', status_kehadiran: 'P' },
+                { kode_presensi: 'PRES019', kode_jadwal: 'JAD01', nim: '2602456778', tanggal: '16-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES021', kode_jadwal: 'JAD01', nim: '2602456778', tanggal: '23-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES038', kode_jadwal: 'JAD01', nim: '2604263032', tanggal: '24-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES039', kode_jadwal: 'JAD01', nim: '2604263032', tanggal: '30-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES043', kode_jadwal: 'JAD01', nim: '2602325772', tanggal: '16-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES045', kode_jadwal: 'JAD01', nim: '2602325772', tanggal: '23-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES046', kode_jadwal: 'JAD01', nim: '2602325772', tanggal: '24-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES061', kode_jadwal: 'JAD01', nim: '2602452944', tanggal: '23-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES062', kode_jadwal: 'JAD01', nim: '2602452944', tanggal: '24-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES063', kode_jadwal: 'JAD01', nim: '2602452944', tanggal: '30-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES064', kode_jadwal: 'JAD01', nim: '2602452944', tanggal: '31-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES502', kode_jadwal: 'JAD03', nim: '2603391369', tanggal: '12-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES518', kode_jadwal: 'JAD03', nim: '2601733052', tanggal: '12-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES528', kode_jadwal: 'JAD03', nim: '2601946335', tanggal: '26-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES538', kode_jadwal: 'JAD03', nim: '2603581741', tanggal: '12-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES540', kode_jadwal: 'JAD03', nim: '2603581741', tanggal: '26-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES556', kode_jadwal: 'JAD03', nim: '2605969693', tanggal: '26-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES562', kode_jadwal: 'JAD03', nim: '2601748564', tanggal: '12-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES564', kode_jadwal: 'JAD03', nim: '2601748564', tanggal: '26-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES569', kode_jadwal: 'JAD03', nim: '2601301629', tanggal: '05-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES570', kode_jadwal: 'JAD03', nim: '2601301629', tanggal: '12-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES571', kode_jadwal: 'JAD03', nim: '2601301629', tanggal: '19-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES577', kode_jadwal: 'JAD04', nim: '2602325772', tanggal: '06-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES626', kode_jadwal: 'JAD04', nim: '2601748564', tanggal: '13-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES631', kode_jadwal: 'JAD04', nim: '2604479201', tanggal: '20-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES635', kode_jadwal: 'JAD04', nim: '2601705397', tanggal: '20-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES638', kode_jadwal: 'JAD04', nim: '2601301629', tanggal: '13-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES639', kode_jadwal: 'JAD04', nim: '2601301629', tanggal: '20-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES640', kode_jadwal: 'JAD04', nim: '2601301629', tanggal: '27-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES662', kode_jadwal: 'JAD05', nim: '2602207175', tanggal: '14-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES663', kode_jadwal: 'JAD05', nim: '2602207175', tanggal: '21-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES667', kode_jadwal: 'JAD05', nim: '2602197251', tanggal: '21-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES668', kode_jadwal: 'JAD05', nim: '2602197251', tanggal: '28-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES669', kode_jadwal: 'JAD05', nim: '2603498382', tanggal: '07-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES672', kode_jadwal: 'JAD05', nim: '2603498382', tanggal: '28-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES675', kode_jadwal: 'JAD05', nim: '2602476417', tanggal: '21-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES732', kode_jadwal: 'JAD06', nim: '2604263032', tanggal: '29-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES733', kode_jadwal: 'JAD06', nim: '2602325772', tanggal: '08-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES737', kode_jadwal: 'JAD06', nim: '2603900581', tanggal: '08-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES741', kode_jadwal: 'JAD06', nim: '2602452944', tanggal: '08-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES743', kode_jadwal: 'JAD06', nim: '2602452944', tanggal: '22-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES756', kode_jadwal: 'JAD06', nim: '2601733052', tanggal: '29-Jan', status_kehadiran: 'A' },
+                { kode_presensi: 'PRES775', kode_jadwal: 'JAD06', nim: '2601182627', tanggal: '22-Jan', status_kehadiran: 'A' }
+            ],
+            tbl_krs: [
+                { nim: '2604263032', kode_jadwal: 'JAD01' },
+                { nim: '2604263032', kode_jadwal: 'JAD02' },
+                { nim: '2604263032', kode_jadwal: 'JAD05' },
+                { nim: '2604263032', kode_jadwal: 'JAD06' },
+                { nim: '2602325772', kode_jadwal: 'JAD01' },
+                { nim: '2602325772', kode_jadwal: 'JAD02' },
+                { nim: '2602325772', kode_jadwal: 'JAD04' },
+                { nim: '2602325772', kode_jadwal: 'JAD06' },
+                { nim: '2603900581', kode_jadwal: 'JAD01' },
+                { nim: '2603900581', kode_jadwal: 'JAD02' },
+                { nim: '2603900581', kode_jadwal: 'JAD03' },
+                { nim: '2603900581', kode_jadwal: 'JAD05' },
+                { nim: '2603900581', kode_jadwal: 'JAD06' },
+                { nim: '2602452944', kode_jadwal: 'JAD01' },
+                { nim: '2602452944', kode_jadwal: 'JAD02' },
+                { nim: '2602452944', kode_jadwal: 'JAD03' },
+                { nim: '2602452944', kode_jadwal: 'JAD06' },
+                { nim: '2602207175', kode_jadwal: 'JAD01' },
+                { nim: '2602207175', kode_jadwal: 'JAD02' },
+                { nim: '2602207175', kode_jadwal: 'JAD04' },
+                { nim: '2602207175', kode_jadwal: 'JAD05' },
+                { nim: '2602207175', kode_jadwal: 'JAD06' },
+                { nim: '2604832052', kode_jadwal: 'JAD01' },
+                { nim: '2604832052', kode_jadwal: 'JAD02' },
+                { nim: '2604832052', kode_jadwal: 'JAD06' },
+                { nim: '2601301629', kode_jadwal: 'JAD01' },
+                { nim: '2601301629', kode_jadwal: 'JAD02' },
+                { nim: '2601301629', kode_jadwal: 'JAD03' },
+                { nim: '2601301629', kode_jadwal: 'JAD04' },
+                { nim: '2601301629', kode_jadwal: 'JAD05' },
+                { nim: '2602456778', kode_jadwal: 'JAD01' },
+                { nim: '2602456778', kode_jadwal: 'JAD02' },
+                { nim: '2602456778', kode_jadwal: 'JAD03' },
+                { nim: '2602456778', kode_jadwal: 'JAD04' },
+                { nim: '2602456778', kode_jadwal: 'JAD05' },
+                { nim: '2602456778', kode_jadwal: 'JAD06' }
+            ]
+        };
+
+        function initStorage() {
+            if (!localStorage.getItem('univmaya_db')) {
+                localStorage.setItem('univmaya_db', JSON.stringify(initialDb));
+            }
+        }
+
+        function getDb() {
+            return JSON.parse(localStorage.getItem('univmaya_db'));
+        }
+
+        function saveDb(data) {
+            localStorage.setItem('univmaya_db', JSON.stringify(data));
+        }
+
+        /* ==========================================================================
+           2. STATE MANAGEMENT & SESSION
+           ========================================================================== */
+        let currentUser = null;
+        let currentTabMhs = 'jadwal';
+        let activeRoleTab = 'mahasiswa';
+        let simulatedDay = 'Jumat';
+        let simulatedTime = '08:05';
+
+        /* ==========================================================================
+           2B. TIME WINDOW & SCHEDULE CONFLICT CONSTRAINT HELPERS
+           ========================================================================== */
+        function parseTimeToMinutes(timeStr) {
+            if (!timeStr) return null;
+            const clean = timeStr.trim().replace('.', ':');
+            const parts = clean.split(':');
+            if (parts.length < 2) return null;
+            const hours = parseInt(parts[0], 10);
+            const minutes = parseInt(parts[1], 10);
+            if (isNaN(hours) || isNaN(minutes)) return null;
+            return (hours * 60) + minutes;
+        }
+
+        function parseJamRange(jamRangeStr) {
+            if (!jamRangeStr) return { start: null, end: null };
+            const normalized = jamRangeStr.replace('–', '-');
+            const parts = normalized.split('-');
+            if (parts.length < 2) return { start: null, end: null };
+            return {
+                start: parseTimeToMinutes(parts[0]),
+                end: parseTimeToMinutes(parts[1])
+            };
+        }
+
+        function isWithinAttendanceWindow(jamRangeStr, currentHHMM) {
+            const range = parseJamRange(jamRangeStr);
+            const nowMins = parseTimeToMinutes(currentHHMM);
+            if (range.start === null || nowMins === null) {
+                return { allowed: true, reason: '' };
+            }
+            const openAt = range.start - 15;
+            const closeAt = range.start + 30;
+            if (nowMins < openAt) {
+                return {
+                    allowed: false,
+                    reason: `Belum dibuka (Dibuka 15 mnt sebelum jam mulai)`
+                };
+            }
+            if (nowMins > closeAt) {
+                return {
+                    allowed: false,
+                    reason: `Ditutup (Batas toleransi +30 mnt terlewati)`
+                };
+            }
+            return { allowed: true, reason: 'Dalam jendela waktu presensi' };
+        }
+
+        function isTimeOverlap(rangeA, rangeB) {
+            if (rangeA.start === null || rangeA.end === null || rangeB.start === null || rangeB.end === null) {
+                return false;
+            }
+            return rangeA.start < rangeB.end && rangeB.start < rangeA.end;
+        }
+
+        window.onload = function() {
+            initStorage();
+            document.getElementById('sim-day-select').value = simulatedDay;
+            document.getElementById('sim-time-input').value = simulatedTime;
+            const savedUser = sessionStorage.getItem('univmaya_session');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                showMainLayout();
+            } else {
+                showLoginView();
+            }
+        };
+
+        /* ==========================================================================
+           3. AUTHENTICATION & LOGIN LOGIC
+           ========================================================================== */
+        function switchLoginTab(role) {
+            activeRoleTab = role;
+            const btnMhs = document.getElementById('btn-tab-mahasiswa');
+            const btnDosen = document.getElementById('btn-tab-dosen');
+            const lblUser = document.getElementById('lbl-username');
+            const lblPass = document.getElementById('lbl-password');
+            const inputUser = document.getElementById('input-username');
+            const inputPass = document.getElementById('input-password');
+
+            if (role === 'mahasiswa') {
+                btnMhs.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition duration-200 bg-white text-binus-blue shadow";
+                btnDosen.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition duration-200 text-slate-500 hover:text-slate-800";
+                lblUser.innerText = "Nama / Username Mahasiswa";
+                lblPass.innerText = "NIM (Password)";
+                inputUser.placeholder = "Masukkan Nama (contoh: Max / Alia)";
+                inputPass.placeholder = "Masukkan NIM (contoh: 2604832052)";
+            } else {
+                btnDosen.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition duration-200 bg-white text-binus-blue shadow";
+                btnMhs.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition duration-200 text-slate-500 hover:text-slate-800";
+                lblUser.innerText = "Nama Dosen";
+                lblPass.innerText = "Kode Dosen (Password)";
+                inputUser.placeholder = "Masukkan Nama Dosen (contoh: Jacob / Layla)";
+                inputPass.placeholder = "Masukkan Kode Dosen (contoh: D001)";
+            }
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const usernameInput = document.getElementById('input-username').value.trim();
+            const passwordInput = document.getElementById('input-password').value.trim();
+            const db = getDb();
+
+            if (activeRoleTab === 'mahasiswa') {
+                const mhs = db.tbl_mahasiswa.find(m => 
+                    m.nama_mahasiswa.toLowerCase() === usernameInput.toLowerCase() && 
+                    m.nim === passwordInput
+                );
+
+                if (mhs) {
+                    const prodi = db.tbl_prodi.find(p => p.kode_prodi === mhs.kode_prodi);
+                    currentUser = {
+                        role: 'mahasiswa',
+                        data: { ...mhs, nama_prodi: prodi ? prodi.nama_prodi : '-' }
+                    };
+                    sessionStorage.setItem('univmaya_session', JSON.stringify(currentUser));
+                    showToast(`Selamat datang kembali, ${mhs.nama_mahasiswa}!`, 'success');
+                    showMainLayout();
+                } else {
+                    showToast('Username (Nama) atau NIM yang Anda masukkan salah!', 'error');
+                }
+            } else {
+                const dosen = db.tbl_dosen.find(d => 
+                    d.nama_dosen.toLowerCase() === usernameInput.toLowerCase() && 
+                    d.kode_dosen.toUpperCase() === passwordInput.toUpperCase()
+                );
+
+                if (dosen) {
+                    currentUser = {
+                        role: 'dosen',
+                        data: dosen
+                    };
+                    sessionStorage.setItem('univmaya_session', JSON.stringify(currentUser));
+                    showToast(`Selamat datang, Dosen ${dosen.nama_dosen}!`, 'success');
+                    showMainLayout();
+                } else {
+                    showToast('Nama Dosen atau Kode Dosen yang Anda masukkan salah!', 'error');
+                }
+            }
+        }
+
+        function quickLogin(role, name, pass) {
+            switchLoginTab(role);
+            document.getElementById('input-username').value = name;
+            document.getElementById('input-password').value = pass;
+            document.getElementById('login-form').dispatchEvent(new Event('submit'));
+        }
+
+        function logout() {
+            sessionStorage.removeItem('univmaya_session');
+            currentUser = null;
+            showLoginView();
+            showToast('Anda telah keluar dari aplikasi.', 'info');
+        }
+
+        /* ==========================================================================
+           4. NAVIGATION & VIEW RENDERERS
+           ========================================================================== */
+        function showLoginView() {
+            document.getElementById('main-header').classList.add('hidden');
+            document.getElementById('view-login').classList.remove('hidden');
+            document.getElementById('view-mahasiswa').classList.add('hidden');
+            document.getElementById('view-dosen').classList.add('hidden');
+        }
+
+        function showMainLayout() {
+            document.getElementById('main-header').classList.remove('hidden');
+            document.getElementById('view-login').classList.add('hidden');
+            
+            document.getElementById('user-display-name').innerText = currentUser.data.nama_mahasiswa || currentUser.data.nama_dosen;
+            document.getElementById('user-display-role').innerText = currentUser.role;
+
+            if (currentUser.role === 'mahasiswa') {
+                document.getElementById('view-mahasiswa').classList.remove('hidden');
+                document.getElementById('view-dosen').classList.add('hidden');
+                document.getElementById('mhs-welcome-name').innerText = `Selamat Datang, ${currentUser.data.nama_mahasiswa}`;
+                document.getElementById('mhs-welcome-nim').innerText = currentUser.data.nim;
+                document.getElementById('mhs-welcome-prodi').innerText = currentUser.data.nama_prodi;
+                renderMahasiswaView();
+            } else {
+                document.getElementById('view-dosen').classList.remove('hidden');
+                document.getElementById('view-mahasiswa').classList.add('hidden');
+                document.getElementById('dsn-welcome-name').innerText = `Selamat Datang, ${currentUser.data.nama_dosen}`;
+                document.getElementById('dsn-welcome-kode').innerText = currentUser.data.kode_dosen;
+                renderDosenView();
+            }
+        }
+
+        function changeSimulatedDay(newDay) {
+            simulatedDay = newDay;
+            showToast(`Simulasi Hari diubah menjadi: ${newDay}`, 'info');
+            renderCurrentView();
+        }
+
+        function changeSimulatedTime(newTime) {
+            if (newTime) {
+                simulatedTime = newTime;
+                showToast(`Simulasi Jam diubah menjadi: ${newTime} WIB`, 'info');
+                renderCurrentView();
+            }
+        }
+
+        function renderCurrentView() {
+            if (!currentUser) return;
+            if (currentUser.role === 'mahasiswa') renderMahasiswaView();
+            else renderDosenView();
+        }
+
+        /* ==========================================================================
+           5. MAHASISWA CORE LOGIC & VIEWS
+           ========================================================================== */
+        function switchMhsTab(tab) {
+            currentTabMhs = tab;
+            const btnJadwal = document.getElementById('tab-mhs-jadwal');
+            const btnRekap = document.getElementById('tab-mhs-rekap');
+            const btnKrs = document.getElementById('tab-mhs-krs');
+            
+            const subJadwal = document.getElementById('subview-mhs-jadwal');
+            const subRekap = document.getElementById('subview-mhs-rekap');
+            const subKrs = document.getElementById('subview-mhs-krs');
+
+            btnJadwal.className = "pb-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2 whitespace-nowrap";
+            btnRekap.className = "pb-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2 whitespace-nowrap";
+            btnKrs.className = "pb-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2 whitespace-nowrap";
+            
+            subJadwal.classList.add('hidden');
+            subRekap.classList.add('hidden');
+            subKrs.classList.add('hidden');
+
+            if (tab === 'jadwal') {
+                btnJadwal.className = "pb-3 text-sm font-bold border-b-2 border-binus-blue text-binus-blue flex items-center space-x-2 whitespace-nowrap";
+                subJadwal.classList.remove('hidden');
+            } else if (tab === 'rekap') {
+                btnRekap.className = "pb-3 text-sm font-bold border-b-2 border-binus-blue text-binus-blue flex items-center space-x-2 whitespace-nowrap";
+                subRekap.classList.remove('hidden');
+            } else if (tab === 'krs') {
+                btnKrs.className = "pb-3 text-sm font-bold border-b-2 border-binus-blue text-binus-blue flex items-center space-x-2 whitespace-nowrap";
+                subKrs.classList.remove('hidden');
+            }
+            renderMahasiswaView();
+        }
+
+        function renderMahasiswaView() {
+            const db = getDb();
+            document.getElementById('mhs-current-day-label').innerText = simulatedDay;
+
+            const myKrs = db.tbl_krs.filter(k => k.nim === currentUser.data.nim);
+            const myJadwalIds = myKrs.map(k => k.kode_jadwal);
+            const enrolledJadwal = db.tbl_jadwal.filter(j => myJadwalIds.includes(j.kode_jadwal));
+
+            // RENDER TAB 1: JADWAL & ABSENSI
+            const containerJadwal = document.getElementById('mhs-jadwal-container');
+            containerJadwal.innerHTML = '';
+
+            if (enrolledJadwal.length === 0) {
+                containerJadwal.innerHTML = `
+                    <div class="col-span-full bg-white p-8 rounded-2xl text-center border border-slate-100">
+                        <i class="fa-solid fa-folder-open text-4xl text-slate-300 mb-2"></i>
+                        <p class="text-slate-500 font-medium">Anda belum mengambil mata kuliah apapun.</p>
+                        <button onclick="switchMhsTab('krs')" class="mt-3 text-sm bg-binus-blue text-white px-4 py-2 rounded-lg font-semibold">Ambil Matkul Sekarang</button>
+                    </div>`;
+            } else {
+                enrolledJadwal.forEach(jadwal => {
+                    const mk = db.tbl_mata_kuliah.find(m => m.kode_mk === jadwal.kode_mk);
+                    const dosen = db.tbl_dosen.find(d => d.kode_dosen === jadwal.kode_dosen);
+                    const ruang = db.tbl_ruang.find(r => r.kode_ruang === jadwal.kode_ruang);
+                    
+                    const isToday = (jadwal.hari.toLowerCase() === simulatedDay.toLowerCase());
+                    const timeCheck = isWithinAttendanceWindow(jadwal.jam, simulatedTime);
+
+                    const currentDateFormatted = `${new Date().getDate()}-${simulatedDay.substring(0,3)}`;
+                    const hasAbsen = db.tbl_presensi.find(p => 
+                        p.kode_jadwal === jadwal.kode_jadwal && 
+                        p.nim === currentUser.data.nim && 
+                        p.tanggal === currentDateFormatted
+                    );
+
+                    let statusBadge = '';
+                    let actionButton = '';
+
+                    if (hasAbsen) {
+                        if (hasAbsen.status_kehadiran === 'P') {
+                            statusBadge = `<span class="bg-emerald-100 text-emerald-700 text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-check mr-1"></i>Hadir (P)</span>`;
+                            actionButton = `<button disabled class="w-full bg-slate-100 text-slate-400 font-semibold py-2.5 rounded-xl text-sm cursor-not-allowed">Sudah Absen Hari Ini</button>`;
+                        } else {
+                            statusBadge = `<span class="bg-red-100 text-red-700 text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-xmark mr-1"></i>Alpa (A)</span>`;
+                            actionButton = `<button disabled class="w-full bg-slate-100 text-slate-400 font-semibold py-2.5 rounded-xl text-sm cursor-not-allowed">Tercatat Alpa</button>`;
+                        }
+                    } else if (isToday && timeCheck.allowed) {
+                        statusBadge = `<span class="bg-amber-100 text-amber-700 text-xs font-bold px-2.5 py-1 rounded-full animate-pulse"><i class="fa-solid fa-clock mr-1"></i>Absensi Dibuka (${simulatedTime})</span>`;
+                        actionButton = `<button onclick="doAbsensi('${jadwal.kode_jadwal}')" class="w-full bg-binus-blue hover:bg-binus-darkblue text-white font-bold py-2.5 rounded-xl text-sm shadow-md transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-fingerprint"></i>
+                            <span>Klik Untuk Presensi</span>
+                        </button>`;
+                    } else if (isToday && !timeCheck.allowed) {
+                        statusBadge = `<span class="bg-orange-100 text-orange-700 text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-hourglass-end mr-1"></i>Di Luar Jam Absen</span>`;
+                        actionButton = `<button disabled class="w-full bg-orange-50 text-orange-500 border border-orange-200 font-medium py-2.5 rounded-xl text-xs cursor-not-allowed" title="${timeCheck.reason}">
+                            ${timeCheck.reason}
+                        </button>`;
+                    } else {
+                        statusBadge = `<span class="bg-slate-100 text-slate-500 text-xs font-medium px-2.5 py-1 rounded-full">Bukan Hari Matkul</span>`;
+                        actionButton = `<button disabled class="w-full bg-slate-100 text-slate-400 font-medium py-2.5 rounded-xl text-sm cursor-not-allowed" title="Absensi hanya dibuka pada hari ${jadwal.hari}">
+                            Absensi Locked (Hari ${jadwal.hari})
+                        </button>`;
+                    }
+
+                    containerJadwal.innerHTML += `
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 hover:shadow-md transition flex flex-col justify-between space-y-4">
+                            <div>
+                                <div class="flex items-start justify-between">
+                                    <span class="bg-blue-50 text-binus-blue font-bold text-xs px-2.5 py-1 rounded-lg">${jadwal.kode_mk} (${mk ? mk.sks : 0} SKS)</span>
+                                    ${statusBadge}
+                                </div>
+                                <h3 class="font-bold text-slate-800 text-base mt-2">${mk ? mk.nama_mk : 'Mata Kuliah'}</h3>
+                                <p class="text-xs text-slate-500 font-medium mt-1"><i class="fa-solid fa-user-tie mr-1.5 text-slate-400"></i>${dosen ? dosen.nama_dosen : '-'}</p>
+                            </div>
+
+                            <div class="bg-slate-50 p-3 rounded-xl space-y-1.5 text-xs text-slate-600">
+                                <div class="flex items-center justify-between">
+                                    <span><i class="fa-regular fa-calendar text-binus-blue mr-1.5"></i>Hari:</span>
+                                    <span class="font-bold text-slate-800">${jadwal.hari}</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span><i class="fa-regular fa-clock text-binus-blue mr-1.5"></i>Jam:</span>
+                                    <span class="font-bold text-slate-800">${jadwal.jam}</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span><i class="fa-solid fa-location-dot text-binus-blue mr-1.5"></i>Ruang & Gedung:</span>
+                                    <span class="font-bold text-slate-800">${jadwal.kode_ruang} (${ruang ? ruang.gedung : ''})</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                ${actionButton}
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            // RENDER TAB 2: REKAP PRESENSI & EXAM ELIGIBILITY
+            const tbodyRekap = document.getElementById('mhs-rekap-tbody');
+            tbodyRekap.innerHTML = '';
+
+            const groupedByMk = {};
+            enrolledJadwal.forEach(jadwal => {
+                if (!groupedByMk[jadwal.kode_mk]) {
+                    groupedByMk[jadwal.kode_mk] = [];
+                }
+                groupedByMk[jadwal.kode_mk].push(jadwal);
+            });
+
+            Object.keys(groupedByMk).forEach(kodeMk => {
+                const jadwalList = groupedByMk[kodeMk];
+                const mk = db.tbl_mata_kuliah.find(m => m.kode_mk === kodeMk);
+                
+                const dosenNames = [...new Set(jadwalList.map(j => {
+                    const d = db.tbl_dosen.find(ds => ds.kode_dosen === j.kode_dosen);
+                    return d ? d.nama_dosen : '-';
+                }))].join(', ');
+
+                const daysList = jadwalList.map(j => j.hari).join(' & ');
+                const allJadwalIds = jadwalList.map(j => j.kode_jadwal);
+                const combinedPresensi = db.tbl_presensi.filter(p => 
+                    allJadwalIds.includes(p.kode_jadwal) && 
+                    p.nim === currentUser.data.nim
+                );
+
+                const countHadir = combinedPresensi.filter(p => p.status_kehadiran === 'P').length;
+                const countAbsen = combinedPresensi.filter(p => p.status_kehadiran === 'A').length;
+                const totalPertemuan = combinedPresensi.length;
+
+                const persentase = totalPertemuan > 0 ? ((countHadir / totalPertemuan) * 100).toFixed(1) : "100.0";
+                
+                let statusUjianBadge = '';
+                if (countAbsen > 2) {
+                    statusUjianBadge = `<span class="bg-red-100 text-red-800 text-xs font-bold px-3 py-1 rounded-full shadow-sm animate-pulse"><i class="fa-solid fa-ban mr-1"></i>BANNED (Alpa ${countAbsen}x > 2)</span>`;
+                } else if (countAbsen === 2) {
+                    statusUjianBadge = `<span class="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full shadow-sm"><i class="fa-solid fa-triangle-exclamation mr-1"></i>WARNING (Alpa 2/2 Max)</span>`;
+                } else {
+                    statusUjianBadge = `<span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full shadow-sm"><i class="fa-solid fa-circle-check mr-1"></i>ELIGIBLE UJIAN</span>`;
+                }
+
+                tbodyRekap.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-4 font-bold text-slate-800">${kodeMk}</td>
+                        <td class="p-4 font-semibold text-slate-700">${mk ? mk.nama_mk : '-'}</td>
+                        <td class="p-4 text-slate-600">${dosenNames}</td>
+                        <td class="p-4 text-center">
+                            <span class="bg-blue-50 text-binus-blue text-xs font-bold px-2.5 py-1 rounded-lg">${daysList}</span>
+                        </td>
+                        <td class="p-4 text-center font-bold text-emerald-600">${countHadir}</td>
+                        <td class="p-4 text-center font-bold ${countAbsen > 2 ? 'text-red-600' : (countAbsen === 2 ? 'text-amber-600' : 'text-slate-600')}">${countAbsen}</td>
+                        <td class="p-4 text-center">
+                            <span class="font-bold text-slate-800 text-base">${persentase}%</span>
+                            <span class="block text-[10px] text-slate-400">Total: ${totalPertemuan} Pertemuan</span>
+                        </td>
+                        <td class="p-4 text-center">
+                            ${statusUjianBadge}
+                        </td>
+                    </tr>
+                `;
+            });
+
+            // RENDER TAB 3: KRS (AVAILABLE COURSES TO TAKE)
+            const containerKrs = document.getElementById('mhs-krs-container');
+            containerKrs.innerHTML = '';
+
+            const availableJadwal = db.tbl_jadwal.filter(j => !myJadwalIds.includes(j.kode_jadwal));
+
+            if (availableJadwal.length === 0) {
+                containerKrs.innerHTML = `
+                    <div class="col-span-full text-center py-6 text-slate-500 text-sm">
+                        Anda sudah mengambil seluruh jadwal mata kuliah yang tersedia di sistem.
+                    </div>`;
+            } else {
+                availableJadwal.forEach(jadwal => {
+                    const mk = db.tbl_mata_kuliah.find(m => m.kode_mk === jadwal.kode_mk);
+                    const dosen = db.tbl_dosen.find(d => d.kode_dosen === jadwal.kode_dosen);
+                    const ruang = db.tbl_ruang.find(r => r.kode_ruang === jadwal.kode_ruang);
+
+                    containerKrs.innerHTML += `
+                        <div class="border border-slate-200 rounded-xl p-4 flex flex-col justify-between space-y-3 hover:border-binus-blue transition">
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <span class="bg-blue-50 text-binus-blue text-xs font-bold px-2.5 py-0.5 rounded">${jadwal.kode_jadwal} • ${jadwal.kode_mk}</span>
+                                    <span class="text-xs font-semibold text-slate-500">${mk ? mk.sks : 0} SKS</span>
+                                </div>
+                                <h3 class="font-bold text-slate-800 text-sm mt-1.5">${mk ? mk.nama_mk : '-'}</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Dosen: <b>${dosen ? dosen.nama_dosen : '-'}</b></p>
+                                <p class="text-xs text-slate-500 mt-1">
+                                    <i class="fa-regular fa-calendar mr-1 text-binus-blue"></i>${jadwal.hari}, ${jadwal.jam} • Ruang ${jadwal.kode_ruang} (${ruang ? ruang.gedung : ''})
+                                </p>
+                            </div>
+                            <button onclick="takeMatkul('${jadwal.kode_jadwal}')" class="w-full bg-binus-blue hover:bg-binus-darkblue text-white text-xs font-bold py-2 rounded-lg transition shadow-sm">
+                                <i class="fa-solid fa-plus mr-1"></i>Ambil Mata Kuliah
+                            </button>
+                        </div>
+                    `;
+                });
+            }
+        }
+
+        function doAbsensi(kodeJadwal) {
+            const db = getDb();
+            const jadwal = db.tbl_jadwal.find(j => j.kode_jadwal === kodeJadwal);
+            if (!jadwal) return;
+
+            if (jadwal.hari.toLowerCase() !== simulatedDay.toLowerCase()) {
+                showToast(`Absensi gagal! Hari ini ${simulatedDay}, sedangkan jadwal kuliah hari ${jadwal.hari}.`, 'error');
+                return;
+            }
+
+            const timeCheck = isWithinAttendanceWindow(jadwal.jam, simulatedTime);
+            if (!timeCheck.allowed) {
+                showToast(`Absensi ditolak (${simulatedTime}): ${timeCheck.reason}`, 'error');
+                return;
+            }
+
+            const currentDateFormatted = `${new Date().getDate()}-${simulatedDay.substring(0,3)}`;
+            const existing = db.tbl_presensi.find(p => p.kode_jadwal === kodeJadwal && p.nim === currentUser.data.nim && p.tanggal === currentDateFormatted);
+            
+            if (existing) {
+                showToast('Anda sudah melakukan absensi untuk mata kuliah ini!', 'info');
+                return;
+            }
+
+            const newPresensi = {
+                kode_presensi: 'PRES' + Math.floor(100000 + Math.random() * 900000),
+                kode_jadwal: kodeJadwal,
+                nim: currentUser.data.nim,
+                tanggal: currentDateFormatted,
+                status_kehadiran: 'P'
+            };
+
+            db.tbl_presensi.push(newPresensi);
+            saveDb(db);
+
+            showToast(`Absensi Berhasil Dicatat pada pukul ${simulatedTime} (Status: Hadir - P)`, 'success');
+            renderMahasiswaView();
+        }
+
+        function takeMatkul(kodeJadwal) {
+            const db = getDb();
+            const targetJadwal = db.tbl_jadwal.find(j => j.kode_jadwal === kodeJadwal);
+            if (!targetJadwal) return;
+
+            const myKrs = db.tbl_krs.filter(k => k.nim === currentUser.data.nim);
+            const myJadwalIds = myKrs.map(k => k.kode_jadwal);
+            const myEnrolledJadwal = db.tbl_jadwal.filter(j => myJadwalIds.includes(j.kode_jadwal));
+
+            const targetRange = parseJamRange(targetJadwal.jam);
+            const conflict = myEnrolledJadwal.find(existingJ => {
+                if (existingJ.hari.toLowerCase() !== targetJadwal.hari.toLowerCase()) return false;
+                const existingRange = parseJamRange(existingJ.jam);
+                return isTimeOverlap(targetRange, existingRange);
+            });
+
+            if (conflict) {
+                const conflictMk = db.tbl_mata_kuliah.find(m => m.kode_mk === conflict.kode_mk);
+                showToast(
+                    `Bentrok Jadwal! Hari ${targetJadwal.hari} (${targetJadwal.jam}) bertabrakan dengan ${conflictMk ? conflictMk.nama_mk : conflict.kode_mk} (${conflict.jam}).`,
+                    'error'
+                );
+                return;
+            }
+
+            db.tbl_krs.push({
+                nim: currentUser.data.nim,
+                kode_jadwal: kodeJadwal
+            });
+            saveDb(db);
+            showToast('Mata kuliah berhasil ditambahkan ke KRS Anda!', 'success');
+            renderMahasiswaView();
+        }
+
+        /* ==========================================================================
+           6. DOSEN CORE LOGIC & VIEWS
+           ========================================================================== */
+        function renderDosenView() {
+            const db = getDb();
+            const container = document.getElementById('dosen-kelas-list');
+            container.innerHTML = '';
+
+            const myJadwal = db.tbl_jadwal.filter(j => j.kode_dosen === currentUser.data.kode_dosen);
+
+            if (myJadwal.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10">
+                        <i class="fa-solid fa-book-open text-4xl text-slate-300 mb-2"></i>
+                        <p class="text-slate-500 font-medium">Anda belum mengampu mata kuliah apapun.</p>
+                        <p class="text-xs text-slate-400">Klik tombol "Tambah Mata Kuliah Baru" di atas untuk menambahkan jadwal mengajar.</p>
+                    </div>`;
+                return;
+            }
+
+            const groupedByMk = {};
+            myJadwal.forEach(jadwal => {
+                if (!groupedByMk[jadwal.kode_mk]) {
+                    groupedByMk[jadwal.kode_mk] = [];
+                }
+                groupedByMk[jadwal.kode_mk].push(jadwal);
+            });
+
+            Object.keys(groupedByMk).forEach(kodeMk => {
+                const jadwalList = groupedByMk[kodeMk];
+                const mk = db.tbl_mata_kuliah.find(m => m.kode_mk === kodeMk);
+                const allJadwalIds = jadwalList.map(j => j.kode_jadwal);
+                
+                const daysList = jadwalList.map(j => j.hari).join(' & ');
+                const jamList = [...new Set(jadwalList.map(j => j.jam))].join(' | ');
+                const ruangList = [...new Set(jadwalList.map(j => j.kode_ruang))].join(', ');
+                const jadwalCodes = allJadwalIds.join(' & ');
+
+                const enrolledKrs = db.tbl_krs.filter(k => allJadwalIds.includes(k.kode_jadwal));
+                const enrolledNims = [...new Set(enrolledKrs.map(k => k.nim))];
+                const enrolledMahasiswa = db.tbl_mahasiswa.filter(m => enrolledNims.includes(m.nim));
+
+                container.innerHTML += `
+                    <div class="border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:border-binus-blue/50 transition">
+                        <div class="bg-slate-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200">
+                            <div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="bg-binus-blue text-white text-xs font-bold px-2.5 py-0.5 rounded">${jadwalCodes}</span>
+                                    <span class="bg-blue-100 text-binus-blue text-xs font-bold px-2.5 py-0.5 rounded">${kodeMk} (${mk ? mk.sks : 0} SKS)</span>
+                                </div>
+                                <h3 class="text-lg font-bold text-slate-800 mt-1">${mk ? mk.nama_mk : '-'}</h3>
+                                <p class="text-xs text-slate-500"><i class="fa-regular fa-clock mr-1"></i>${daysList}, ${jamList} | Ruang: ${ruangList}</p>
+                            </div>
+
+                            <div class="flex items-center space-x-4">
+                                <span class="text-xs text-slate-500 font-medium"><i class="fa-solid fa-users mr-1"></i>${enrolledMahasiswa.length} Mahasiswa Terdaftar</span>
+                                <button onclick="toggleDosenDetail('${kodeMk}')" class="bg-binus-blue hover:bg-binus-darkblue text-white font-semibold px-4 py-2 rounded-xl text-xs flex items-center space-x-2 shadow-sm transition">
+                                    <span>Rekap Presensi Gabungan</span>
+                                    <i id="icon-dropdown-${kodeMk}" class="fa-solid fa-chevron-down transition-transform duration-200"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="dropdown-detail-${kodeMk}" class="hidden p-5 bg-white space-y-4">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Detail Presensi Mahasiswa (${enrolledMahasiswa.length} Orang) - Sesi ${daysList}</h4>
+                                <span class="text-[11px] text-slate-400 font-medium">Batas Alpa Ujian: Maksimal 2x (A)</span>
+                            </div>
+                            
+                            ${enrolledMahasiswa.length === 0 ? `<p class="text-xs text-slate-400 italic">Belum ada mahasiswa yang mengambil mata kuliah ini.</p>` : `
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-left text-xs text-slate-600">
+                                        <thead class="bg-slate-100 text-slate-700 uppercase font-semibold">
+                                            <tr>
+                                                <th class="p-3">NIM</th>
+                                                <th class="p-3">Nama Mahasiswa</th>
+                                                <th class="p-3 text-center">Hadir (P)</th>
+                                                <th class="p-3 text-center">Alpa (A)</th>
+                                                <th class="p-3 text-center">Total Pertemuan</th>
+                                                <th class="p-3 text-center">Persentase Kehadiran Mhs</th>
+                                                <th class="p-3 text-center">Kelayakan Ujian</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            ${enrolledMahasiswa.map(mhs => {
+                                                const mhsPresensi = db.tbl_presensi.filter(p => allJadwalIds.includes(p.kode_jadwal) && p.nim === mhs.nim);
+                                                const mhsHadir = mhsPresensi.filter(p => p.status_kehadiran === 'P').length;
+                                                const mhsAbsen = mhsPresensi.filter(p => p.status_kehadiran === 'A').length;
+                                                const mhsTotal = mhsPresensi.length;
+                                                const mhsPercent = mhsTotal > 0 ? ((mhsHadir / mhsTotal) * 100).toFixed(1) : "100.0";
+
+                                                return `
+                                                    <tr class="hover:bg-slate-50">
+                                                        <td class="p-3 font-semibold text-slate-700">${mhs.nim}</td>
+                                                        <td class="p-3 font-bold text-slate-800">${mhs.nama_mahasiswa}</td>
+                                                        <td class="p-3 text-center font-bold text-emerald-600">${mhsHadir}</td>
+                                                        <td class="p-3 text-center font-bold ${mhsAbsen > 2 ? 'text-red-600' : 'text-slate-600'}">${mhsAbsen}</td>
+                                                        <td class="p-3 text-center font-medium text-slate-500">${mhsTotal} Sesi</td>
+                                                        <td class="p-3 text-center">
+                                                            <span class="font-black text-sm ${parseFloat(mhsPercent) >= 75 ? 'text-binus-blue' : 'text-red-600'}">${mhsPercent}%</span>
+                                                        </td>
+                                                        <td class="p-3 text-center">
+                                                            ${mhsAbsen > 2 ? 
+                                                                `<span class="bg-red-100 text-red-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full"><i class="fa-solid fa-ban mr-1"></i>Blacklist (A > 2x)</span>` : 
+                                                                (mhsAbsen === 2 ?
+                                                                    `<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Warning (A = 2x)</span>` :
+                                                                    `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full"><i class="fa-solid fa-check mr-1"></i>Bisa Ujian</span>`
+                                                                )
+                                                            }
+                                                        </td>
+                                                    </tr>
+                                                `;
+                                            }).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function toggleDosenDetail(kodeMk) {
+            const dropdown = document.getElementById(`dropdown-detail-${kodeMk}`);
+            const icon = document.getElementById(`icon-dropdown-${kodeMk}`);
+            
+            if (dropdown.classList.contains('hidden')) {
+                dropdown.classList.remove('hidden');
+                icon.classList.add('rotate-180');
+            } else {
+                dropdown.classList.add('hidden');
+                icon.classList.remove('rotate-180');
+            }
+        }
+
+        /* ==========================================================================
+           7. MODAL & DOSEN ADD COURSE LOGIC
+           ========================================================================== */
+        function openModalTambahMatkul() {
+            document.getElementById('modal-tambah-matkul').classList.remove('hidden');
+        }
+
+        function closeModalTambahMatkul() {
+            document.getElementById('modal-tambah-matkul').classList.add('hidden');
+            document.getElementById('form-tambah-matkul').reset();
+        }
+
+        function handleTambahMatkul(e) {
+            e.preventDefault();
+            const db = getDb();
+
+            const kodeMk = document.getElementById('add-kode-mk').value.trim().toUpperCase();
+            const namaMk = document.getElementById('add-nama-mk').value.trim();
+            const sks = parseInt(document.getElementById('add-sks').value);
+            const hari = document.getElementById('add-hari').value;
+            const jam = document.getElementById('add-jam').value.trim();
+            const kodeRuang = document.getElementById('add-kode-ruang').value.trim().toUpperCase();
+            const jenisRuang = document.getElementById('add-jenis-ruang').value.trim();
+            const gedung = document.getElementById('add-gedung').value.trim();
+
+            const newRange = parseJamRange(jam);
+            const roomConflict = db.tbl_jadwal.find(j => {
+                if (j.kode_ruang.toUpperCase() !== kodeRuang) return false;
+                if (j.hari.toLowerCase() !== hari.toLowerCase()) return false;
+                const existingRange = parseJamRange(j.jam);
+                return isTimeOverlap(newRange, existingRange);
+            });
+
+            if (roomConflict) {
+                const conflictMk = db.tbl_mata_kuliah.find(m => m.kode_mk === roomConflict.kode_mk);
+                showToast(
+                    `Bentrok Ruangan! Ruang ${kodeRuang} sudah digunakan pada hari ${hari} (${roomConflict.jam}) untuk matkul ${conflictMk ? conflictMk.nama_mk : roomConflict.kode_mk}.`,
+                    'error'
+                );
+                return;
+            }
+
+            if (!db.tbl_mata_kuliah.find(m => m.kode_mk === kodeMk)) {
+                db.tbl_mata_kuliah.push({ kode_mk: kodeMk, nama_mk: namaMk, sks: sks });
+            }
+
+            if (!db.tbl_ruang.find(r => r.kode_ruang === kodeRuang)) {
+                db.tbl_ruang.push({ kode_ruang: kodeRuang, jenis_ruang: jenisRuang, gedung: gedung });
+            }
+
+            const newJadwalId = 'JAD' + String(db.tbl_jadwal.length + 1).padStart(2, '0');
+            db.tbl_jadwal.push({
+                kode_jadwal: newJadwalId,
+                kode_mk: kodeMk,
+                kode_dosen: currentUser.data.kode_dosen,
+                kode_ruang: kodeRuang,
+                hari: hari,
+                jam: jam
+            });
+
+            saveDb(db);
+            closeModalTambahMatkul();
+            showToast(`Mata kuliah ${namaMk} (${kodeMk}) berhasil ditambahkan!`, 'success');
+            renderDosenView();
+        }
+    </script>
+</body>
+</html>
